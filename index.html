@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oh, Far! Interactive Pro Max (Smart Pinyin)</title>
+    
+    <!-- Libraries -->
+    <script src="https://unpkg.com/pinyin-pro/dist/index.js"></script>
+    <script src="https://unpkg.com/wanakana/wanakana.min.js"></script>
+    <script src="https://unpkg.com/aromanize@0.1.5/aromanize.js"></script>
+
+    <style>
+        :root {
+            /* โทนสี Language Garden */
+            --primary: #009688;
+            --secondary: #b2dfdb;
+            --accent: #ff9800;
+            --bg-grad: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%);
+            --box-bg: #f1f8e9;
+            --box-border: #c5e1a5;
+            --text-reading: #33691e;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: var(--bg-grad);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 25px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            width: 100%;
+            max-width: 700px;
+            text-align: center;
+            position: relative;
+        }
+
+        .menu-btn {
+            position: absolute; top: 25px; right: 25px; font-size: 1.8rem;
+            cursor: pointer; color: #aaa; width: 40px; height: 40px;
+            line-height: 40px; border-radius: 50%; transition: 0.2s; user-select: none;
+        }
+        .menu-btn:hover { background: #f5f5f5; color: var(--primary); }
+
+        h1 { color: var(--primary); margin-bottom: 20px; font-size: 1.8rem; }
+
+        select {
+            padding: 12px; border-radius: 12px; border: 2px solid var(--secondary);
+            width: 100%; font-size: 16px; margin-bottom: 15px; outline: none; cursor: pointer;
+            background: #fff;
+        }
+
+        textarea {
+            width: 100%; height: 80px; padding: 15px;
+            border: 2px solid #e0e0e0; border-radius: 15px;
+            font-size: 18px; resize: none; box-sizing: border-box;
+            transition: 0.3s; margin-bottom: 15px;
+        }
+        textarea:focus { border-color: var(--primary); outline: none; }
+
+        /* Interactive Box */
+        .interactive-box {
+            background: var(--box-bg);
+            border: 2px dashed var(--box-border);
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 100px;
+            text-align: left;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end; 
+            gap: 6px;
+            line-height: 1.5;
+            position: relative;
+        }
+        
+        .empty-hint {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: #558b2f; pointer-events: none; font-size: 0.9rem;
+        }
+
+        .char-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.15s;
+            padding: 4px 6px;
+            border-radius: 6px;
+        }
+        .char-block:hover { 
+            transform: scale(1.15); 
+            z-index: 10; 
+            background: rgba(0, 150, 136, 0.15);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
+        }
+        .char-block:active { transform: scale(0.95); }
+
+        .char-text {
+            font-size: 2rem;
+            color: #333;
+            font-weight: bold;
+            line-height: 1;
+        }
+        .char-block.eng .char-text { font-size: 1.4rem; }
+
+        .char-reading {
+            font-size: 0.85rem;
+            color: var(--text-reading);
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            opacity: 0; 
+            height: 0;
+            overflow: hidden;
+            transition: all 0.2s;
+            margin-bottom: 2px;
+            white-space: nowrap;
+        }
+
+        .char-block:hover .char-reading { opacity: 1; height: auto; margin-bottom: 0; }
+        .interactive-box.show-all .char-reading { opacity: 1; height: auto; margin-bottom: 0; }
+
+        /* Synonyms Tooltip */
+        .synonym-tooltip {
+            position: absolute;
+            bottom: 100%; left: 50%; transform: translateX(-50%);
+            background: #2d3436; color: #fff;
+            padding: 6px 12px; border-radius: 8px;
+            font-size: 0.85rem; white-space: nowrap;
+            pointer-events: none; opacity: 0;
+            transition: opacity 0.2s; z-index: 20;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .char-block:hover .synonym-tooltip { opacity: 1; bottom: 110%; }
+
+        /* Buttons */
+        .btn-group { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 15px; }
+        button {
+            padding: 10px 18px; border: none; border-radius: 50px;
+            cursor: pointer; font-weight: bold; font-size: 14px;
+            display: flex; align-items: center; gap: 5px; transition: 0.2s;
+            color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button:active { transform: scale(0.95); }
+
+        .btn-toggle { background: var(--primary); }
+        .btn-popup { background: var(--accent); }
+        .btn-sound { background: #2196f3; }
+        .btn-reset { background: #cfd8dc; color: #546e7a; }
+        
+        .btn-record { 
+            background: #e91e63; width: 100%; justify-content: center; 
+            padding: 15px; font-size: 1.2rem; margin-top: 10px; 
+        }
+        .btn-record.recording { background: #c2185b; animation: pulse 1.5s infinite; }
+
+        /* Modal */
+        .modal {
+            display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5); justify-content: center; align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: #fff; padding: 25px; border-radius: 20px; width: 90%; max-width: 450px;
+            text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.3); position: relative;
+            animation: popIn 0.3s;
+            max-height: 85vh; display: flex; flex-direction: column;
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .modal-header h2 { margin: 0; color: var(--primary); font-size: 1.5rem; }
+        .close-btn { font-size: 2rem; cursor: pointer; color: #aaa; }
+        
+        .trans-textarea {
+            width: 100%; height: 150px; padding: 15px; border: 2px solid #e0e0e0; border-radius: 15px;
+            font-size: 1rem; resize: none; margin-bottom: 15px; font-family: 'Sarabun';
+        }
+        .modal-actions { display: flex; gap: 10px; }
+        .btn-ai-trans { background: #ff9800; color: white; flex: 1; justify-content: center; }
+        .btn-save { background: var(--primary); flex: 1; justify-content: center; }
+        .btn-clear-hist { background: #e91e63; flex: 1; justify-content: center; }
+
+        /* History List */
+        .history-list {
+            overflow-y: auto; text-align: left; margin-bottom: 15px; flex-grow: 1;
+            border-top: 1px solid #eee; max-height: 300px;
+        }
+        .history-item {
+            padding: 12px 10px; border-bottom: 1px solid #f0f0f0; cursor: pointer;
+            transition: 0.2s; display: flex; justify-content: space-between; align-items: center;
+        }
+        .history-item:hover { background: #f9f9f9; color: var(--primary); }
+        .history-text { font-weight: bold; color: #333; overflow: hidden; text-overflow: ellipsis; max-width: 70%; white-space: nowrap; }
+        .history-meta { font-size: 0.75rem; color: #999; }
+
+        .result-area { margin-top: 20px; display: none; padding-top: 20px; border-top: 2px dashed #ddd; }
+        .score-big { font-size: 3rem; font-weight: bold; color: #4caf50; }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(233, 30, 99, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(233, 30, 99, 0); } 100% { box-shadow: 0 0 0 0 rgba(233, 30, 99, 0); } }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="menu-btn" onclick="openHistory()" title="ประวัติการค้นหา">⋮</div>
+
+<!-- History Modal -->
+<div id="historyModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>🕒 ประวัติ</h2>
+            <span class="close-btn" onclick="closeHistory()">&times;</span>
+        </div>
+        <div id="historyList" class="history-list"></div>
+        <div class="modal-actions">
+            <button onclick="clearHistory()" class="btn-clear-hist">ล้างประวัติ</button>
+        </div>
+    </div>
+</div>
+
+<!-- Translation Modal -->
+<div id="transModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>📝 คำแปล</h2>
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+        </div>
+        <textarea id="popupTransInput" class="trans-textarea" placeholder="กดปุ่ม 'ให้ AI แปล' หรือจดบันทึกเอง..."></textarea>
+        <div class="modal-actions">
+            <button onclick="fetchTranslation()" class="btn-ai-trans">✨ ให้ AI แปล</button>
+            <button onclick="closeModal()" class="btn-save">บันทึก</button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <h1>🌱 Oh, Far! Interactive Pro Max</h1>
+
+    <select id="langSelect" onchange="resetAll()">
+        <option value="zh-CN">🇨🇳 Chinese (Smart Pinyin)</option>
+        <option value="ja-JP">🇯🇵 Japanese (Romaji)</option>
+        <option value="en-US">🇺🇸 English (Freq. Synonyms)</option>
+        <option value="ko-KR">🇰🇷 Korean (Romanized)</option>
+    </select>
+
+    <textarea id="targetText" placeholder="วางข้อความที่นี่..." oninput="renderInteractiveText()"></textarea>
+
+    <div id="interactiveArea" class="interactive-box">
+        <div class="empty-hint">👇 วางเมาส์ที่ตัวอักษรเพื่อฟังเสียงและดูคำอ่าน 👇</div>
+    </div>
+
+    <div class="btn-group">
+        <button onclick="toggleReadings()" class="btn-toggle" id="btnToggle">👁️ แสดงคำอ่านทั้งหมด</button>
+        <button onclick="openModal()" class="btn-popup">📝 ดู/แก้ คำแปล</button>
+        <button onclick="playFullSentence()" class="btn-sound">🔊 ฟังทั้งประโยค</button>
+        <button onclick="resetAll()" class="btn-reset">↺ รีเซ็ต</button>
+    </div>
+
+    <button id="recordBtn" class="btn-record">🎙️ อัดเสียงพูดตาม</button>
+
+    <div id="resultArea" class="result-area">
+        <div id="scoreText" class="score-big">0%</div>
+        <p>AI ได้ยิน: <span id="heardText" style="color:#e91e63; font-weight:bold;">...</span></p>
+        <audio id="userAudio" controls style="width:100%"></audio>
+    </div>
+</div>
+
+<script>
+    const { pinyin } = pinyinPro;
+    
+    // UI Elements
+    const targetText = document.getElementById('targetText');
+    const interactiveArea = document.getElementById('interactiveArea');
+    const langSelect = document.getElementById('langSelect');
+    const btnToggle = document.getElementById('btnToggle');
+    const transModal = document.getElementById('transModal');
+    const historyModal = document.getElementById('historyModal');
+    const popupTransInput = document.getElementById('popupTransInput');
+
+    let showAllReadings = false;
+    let searchHistory = JSON.parse(localStorage.getItem('farHistory')) || [];
+
+    // --- 1. Interactive Logic (Algorithm ใหม่: Smart Pinyin) ---
+    function renderInteractiveText() {
+        const text = targetText.value;
+        const lang = langSelect.value;
+        interactiveArea.innerHTML = "";
+        
+        if (!text) {
+            interactiveArea.innerHTML = '<div class="empty-hint">👇 วางเมาส์ที่ตัวอักษรเพื่อฟังเสียงและดูคำอ่าน 👇</div>';
+            return;
+        }
+
+        // --- เตรียมข้อมูลคำอ่าน (Pre-calculate Reading Context) ---
+        let pinyinData = [];
+        if (lang === 'zh-CN') {
+            // สำคัญ! ใช้ pinyin-pro แปลง "ทั้งประโยค" ก่อนเพื่อให้ AI จับบริบทได้ถูกต้อง (เช่น 银行 -> yín háng)
+            // type: 'array' จะคืนค่าเป็น Array ตามจำนวนตัวอักษร
+            pinyinData = pinyin(text, { type: 'array', nonZh: 'consecutive' });
+        }
+
+        // Logic แยกส่วนแสดงผล (Tokenizing)
+        let tokens = [];
+        if (lang === 'en-US') {
+            tokens = text.split(/(\s+)/);
+        } else {
+            // ภาษาอื่นใช้ Array.from เพื่อรองรับ Emoji หรือตัวอักษรพิเศษได้ดีกว่า .split('')
+            tokens = Array.from(text);
+        }
+
+        tokens.forEach((token, index) => {
+            if (!token.trim()) {
+                const space = document.createElement('div');
+                space.style.width = "10px";
+                space.style.display = "inline-block";
+                interactiveArea.appendChild(space);
+                return;
+            }
+
+            let reading = "&nbsp;";
+            
+            // --- Logic การจับคู่คำอ่าน ---
+            if (lang === 'zh-CN') {
+                // ดึงพินอินจาก Array ที่เราแปลงมาทั้งประโยคแล้ว
+                if (pinyinData[index]) {
+                    reading = pinyinData[index];
+                } else {
+                    reading = token; // กรณีหาไม่เจอ
+                }
+            }
+            else if (lang === 'ja-JP') {
+                reading = wanakana.toRomaji(token);
+                // Fix: ถ้า wanakana แปลงไม่ได้ (เป็นคันจิ) ให้ใส่ ?
+                if (reading === token && !wanakana.isKana(token) && !wanakana.isRomaji(token)) {
+                    reading = "?"; 
+                }
+            }
+            else if (lang === 'ko-KR') {
+                if(typeof Aromanize !== 'undefined') reading = Aromanize.romanize(token);
+                else reading = "?"; 
+            }
+            
+            const block = document.createElement('div');
+            block.className = lang === 'en-US' ? "char-block eng" : "char-block";
+
+            // ฟีเจอร์ลับ: ดับเบิ้ลคลิกเพื่อแก้คำอ่านเองได้ (Manual Override)
+            block.ondblclick = () => {
+                const newRead = prompt("แก้ไขคำอ่าน:", reading === "&nbsp;" || reading === "?" ? "" : reading);
+                if(newRead !== null) {
+                    readingSpan.innerText = newRead;
+                    readingSpan.style.opacity = 1;
+                    readingSpan.style.height = 'auto';
+                }
+            };
+            block.title = "ดับเบิ้ลคลิกเพื่อแก้คำอ่าน";
+
+            const readingSpan = document.createElement('span');
+            readingSpan.className = "char-reading";
+            readingSpan.innerText = reading;
+
+            const textSpan = document.createElement('span');
+            textSpan.className = "char-text";
+            textSpan.innerText = token;
+
+            // Synonym Tooltip (เฉพาะอังกฤษ)
+            if (lang === 'en-US') {
+                const tooltip = document.createElement('div');
+                tooltip.className = "synonym-tooltip";
+                tooltip.innerText = "...";
+                block.appendChild(tooltip);
+                
+                block.addEventListener('mouseenter', () => {
+                    playTTS(token);
+                    fetchSynonyms(token, tooltip);
+                });
+            } else {
+                block.addEventListener('mouseenter', () => playTTS(token));
+            }
+
+            // Click to speak
+            block.addEventListener('click', () => playTTS(token));
+
+            block.appendChild(readingSpan);
+            block.appendChild(textSpan);
+            interactiveArea.appendChild(block);
+        });
+    }
+
+    async function fetchSynonyms(word, element) {
+        const cleanWord = word.replace(/[^\w]/g, '');
+        if(!cleanWord) return;
+        if(element.innerText !== "..." && element.innerText !== "") return;
+
+        try {
+            // ใช้ Datamuse API แบบกรองความถี่ (md=f)
+            const res = await fetch(`https://api.datamuse.com/words?rel_syn=${cleanWord}&md=f&max=15`);
+            const data = await res.json();
+            
+            // กรอง: ต้องมี Tag ความถี่ (f:)
+            // เรียงลำดับ: ความถี่มากไปน้อย
+            const filtered = data
+                .filter(d => d.tags && d.tags.some(t => t.startsWith('f:')))
+                .map(d => {
+                    const freqTag = d.tags.find(t => t.startsWith('f:'));
+                    const freq = parseFloat(freqTag.split(':')[1]);
+                    return { ...d, freq };
+                })
+                .sort((a, b) => b.freq - a.freq) // มาก -> น้อย
+                .slice(0, 3); // เอา 3 คำ
+
+            if(filtered.length > 0) {
+                element.innerText = filtered.map(d => d.word).join(", ");
+            } else if (data.length > 0) {
+                // ถ้าไม่มีข้อมูลความถี่ ให้เอา 3 คำแรกสุด
+                element.innerText = data.slice(0, 3).map(d => d.word).join(", ");
+            } else {
+                element.style.display = 'none';
+            }
+        } catch(e) {
+            element.style.display = 'none';
+        }
+    }
+
+    function toggleReadings() {
+        showAllReadings = !showAllReadings;
+        if (showAllReadings) {
+            interactiveArea.classList.add('show-all');
+            btnToggle.innerText = "🙈 ซ่อนคำอ่าน";
+            btnToggle.style.background = "#e17055";
+        } else {
+            interactiveArea.classList.remove('show-all');
+            btnToggle.innerText = "👁️ แสดงคำอ่านทั้งหมด";
+            btnToggle.style.background = "var(--primary)";
+        }
+    }
+
+    // --- 2. History ---
+    function addToHistory(text) {
+        if (!text || text.trim() === "") return;
+        text = text.trim();
+        searchHistory = searchHistory.filter(item => item.text !== text);
+        searchHistory.unshift({ text: text, timestamp: new Date().getTime() });
+        if (searchHistory.length > 50) searchHistory.pop();
+        localStorage.setItem('farHistory', JSON.stringify(searchHistory));
+    }
+
+    function openHistory() {
+        renderHistoryList();
+        historyModal.style.display = 'flex';
+    }
+    function closeHistory() { historyModal.style.display = 'none'; }
+
+    function renderHistoryList() {
+        const list = document.getElementById('historyList');
+        list.innerHTML = "";
+        if (searchHistory.length === 0) {
+            list.innerHTML = "<p style='text-align:center; color:#aaa; margin-top:20px;'>ยังไม่มีประวัติ</p>";
+            return;
+        }
+        searchHistory.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.onclick = () => {
+                targetText.value = item.text;
+                renderInteractiveText();
+                closeHistory();
+            };
+            const date = new Date(item.timestamp);
+            const timeStr = `${date.getDate()}/${date.getMonth()+1} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+            div.innerHTML = `<div class="history-text">${item.text}</div><div class="history-meta">${timeStr}</div>`;
+            list.appendChild(div);
+        });
+    }
+
+    function clearHistory() {
+        if(confirm("ลบประวัติทั้งหมด?")) {
+            searchHistory = [];
+            localStorage.removeItem('farHistory');
+            renderHistoryList();
+        }
+    }
+
+    // --- 3. Translation ---
+    function openModal() { transModal.style.display = 'flex'; }
+    function closeModal() { transModal.style.display = 'none'; historyModal.style.display = 'none'; }
+    window.onclick = function(event) { 
+        if(event.target == transModal) closeModal();
+        if(event.target == historyModal) closeHistory();
+    }
+
+    async function fetchTranslation() {
+        const text = targetText.value;
+        if(!text) return alert("พิมพ์ข้อความก่อนครับ");
+        addToHistory(text);
+        popupTransInput.value = "กำลังแปล...";
+        let sourceLang = langSelect.value.split('-')[0];
+        
+        try {
+            let resultText = "";
+            // Thai
+            const resTh = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sourceLang}|th`);
+            const dataTh = await resTh.json();
+            if(dataTh.responseStatus === 200) resultText += "🇹🇭 ไทย: " + dataTh.responseData.translatedText;
+
+            // English (if not En)
+            if (sourceLang !== 'en') {
+                const resEn = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sourceLang}|en`);
+                const dataEn = await resEn.json();
+                if(dataEn.responseStatus === 200) resultText += "\n\n🇬🇧 Eng: " + dataEn.responseData.translatedText;
+            } else {
+                // Synonyms for Eng (Frequency Based)
+                const firstWord = text.split(' ')[0].replace(/[^\w]/g, '');
+                if(firstWord) {
+                    const resSyn = await fetch(`https://api.datamuse.com/words?rel_syn=${firstWord}&md=f&max=10`);
+                    const dataSyn = await resSyn.json();
+                    
+                    const filtered = dataSyn
+                        .filter(d => d.tags && d.tags.some(t => t.startsWith('f:')))
+                        .sort((a,b) => parseFloat(b.tags.find(t=>t.startsWith('f:')).split(':')[1]) - parseFloat(a.tags.find(t=>t.startsWith('f:')).split(':')[1]))
+                        .slice(0, 5);
+
+                    if(filtered.length > 0) resultText += `\n\n📚 Synonyms (${firstWord}): ${filtered.map(d=>d.word).join(", ")}`;
+                }
+            }
+            popupTransInput.value = resultText || "แปลไม่ได้ครับ";
+        } catch(e) {
+            popupTransInput.value = "Error Connection";
+        }
+    }
+
+    // --- 4. Audio ---
+    function playTTS(textToSpeak) {
+        if (!textToSpeak) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(textToSpeak);
+        utter.lang = langSelect.value;
+        utter.rate = 0.9; 
+        if(langSelect.value === 'zh-CN') utter.rate = 0.8;
+        window.speechSynthesis.speak(utter);
+    }
+
+    function playFullSentence() {
+        const text = targetText.value;
+        if(!text) return;
+        addToHistory(text);
+        playTTS(text);
+    }
+
+    function resetAll() {
+        targetText.value = "";
+        popupTransInput.value = "";
+        renderInteractiveText();
+        document.getElementById('resultArea').style.display = 'none';
+        document.getElementById('userAudio').src = "";
+        document.getElementById('scoreText').innerText = "0%";
+        showAllReadings = false;
+        interactiveArea.classList.remove('show-all');
+        btnToggle.innerText = "👁️ แสดงคำอ่านทั้งหมด";
+        btnToggle.style.background = "var(--primary)";
+        window.speechSynthesis.cancel();
+    }
+
+    // --- 5. Recording ---
+    const recordBtn = document.getElementById('recordBtn');
+    let mediaRecorder, audioChunks = [], recognition, isRecording = false;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    recordBtn.addEventListener('click', async () => {
+        if (!SpeechRecognition) return alert("ใช้ Chrome นะคะ");
+        if (!isRecording) {
+            if (!targetText.value) return alert("ไม่มีข้อความให้ฝึกครับ");
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.start();
+                audioChunks = [];
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(audioChunks, { type: 'audio/wav' });
+                    document.getElementById('userAudio').src = URL.createObjectURL(blob);
+                };
+
+                recognition = new SpeechRecognition();
+                recognition.lang = langSelect.value;
+                recognition.continuous = false;
+                recognition.onresult = (e) => checkScore(e.results[0][0].transcript, targetText.value);
+                recognition.onerror = () => { 
+                    document.getElementById('heardText').innerText = "ไม่ได้ยินเสียง"; 
+                    document.getElementById('resultArea').style.display = 'block'; 
+                };
+                recognition.start();
+
+                isRecording = true;
+                recordBtn.innerHTML = "⏹️ หยุดและตรวจคะแนน";
+                recordBtn.classList.add('recording');
+            } catch (err) { alert("อนุญาตไมค์ด้วยนะ"); }
+        } else {
+            mediaRecorder.stop();
+            if(recognition) recognition.stop();
+            isRecording = false;
+            recordBtn.innerHTML = "🎙️ อัดเสียงพูดตาม";
+            recordBtn.classList.remove('recording');
+        }
+    });
+
+    function checkScore(spoken, original) {
+        let s1 = spoken.toLowerCase().replace(/\s/g, '').replace(/[^\w\u4e00-\u9fa5\u3040-\u30ff\uac00-\ud7af]/g, "");
+        let s2 = original.toLowerCase().replace(/\s/g, '').replace(/[^\w\u4e00-\u9fa5\u3040-\u30ff\uac00-\ud7af]/g, "");
+        let match = 0;
+        let length = Math.max(s1.length, s2.length);
+        if (length === 0) return;
+        for(let i=0; i < Math.min(s1.length, s2.length); i++) {
+            if(s1[i] === s2[i]) match++;
+        }
+        let score = Math.round((match / length) * 100);
+        if(score > 80) score = Math.min(100, score + 10);
+        document.getElementById('scoreText').innerText = score + "%";
+        document.getElementById('heardText').innerText = spoken;
+        document.getElementById('resultArea').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
